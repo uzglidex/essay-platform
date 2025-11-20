@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Essay Platform - Teacher Feedback + Edit/Delete</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root { --bg: linear-gradient(135deg,#1f0036,#2e0066,#44009c); --text:#fff; --card-bg:rgba(255,255,255,0.08);}
+  body.light{--bg:#f7f7f7;--text:#111;--card-bg:#fff;}
+  body.dark{--bg:#000;--text:#eee;--card-bg:#111;}
+  body{
+    font-family:'Segoe UI',sans-serif;
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    padding:40px;
+    transition:.3s;
+  }
+  .container{
+    max-width:650px;
+    margin:auto;
+    background:var(--card-bg);
+    padding:25px;
+    border-radius:16px;
+    backdrop-filter:blur(10px);
+  }
+  input,textarea{
+    width:100%;
+    padding:14px;
+    margin-top:12px;
+    border-radius:10px;
+    border:none;
+    font-size:16px;
+    background:rgba(255,255,255,0.12);
+    color:var(--text);
+  }
+  button{
+    margin-top:10px;
+    padding:10px 14px;
+    font-size:14px;
+    border:none;
+    border-radius:10px;
+    cursor:pointer;
+  }
+  .main-btn{
+    width:100%;
+    padding:14px;
+    font-size:18px;
+    background:linear-gradient(135deg,#8a00ff,#d500f9);
+    color:white;
+    border-radius:12px;
+  }
+  .mode-btn{width:32%;display:inline-block;margin-bottom:10px;}
+  .essay-box{
+    background:var(--card-bg);
+    margin-top:18px;
+    padding:15px;
+    border-radius:12px;
+  }
+  .feedback{
+    margin-top:10px;
+    padding:10px;
+    background:rgba(0,255,150,0.15);
+    border-left:3px solid #00ff9d;
+    border-radius:6px;
+  }
+  .feedback-btn{
+    background:#00ff9d;
+    color:#000;
+    font-size:13px;
+  }
+  .edit-btn{
+    background:#ffc107;
+    color:#000;
+    font-size:13px;
+    margin-right:5px;
+  }
+  .delete-btn{
+    background:#ff4d4f;
+    color:#fff;
+    font-size:13px;
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h2 style="text-align:center;">✨ Pangeya Essay Platform</h2>
+
+  <div>
+    <button class="mode-btn" onclick="setMode('neon')">Neon</button>
+    <button class="mode-btn" onclick="setMode('light')">Light</button>
+    <button class="mode-btn" onclick="setMode('dark')">Dark</button>
+  </div>
+
+  <input id="name" placeholder="Your name"
+         autocorrect="off" autocomplete="off" spellcheck="false">
+  <textarea id="essay" rows="8" placeholder="Write your essay..."
+            autocorrect="off" autocomplete="off" spellcheck="false"></textarea>
+
+  <button class="main-btn" onclick="saveEssay()">Submit</button>
+  <button class="main-btn" onclick="downloadPDF()">Download PDF</button>
+
+  <button class="feedback-btn" style="width:100%;" onclick="toggleTeacher()">Teacher Login</button>
+
+  <div id="teacherPanel" style="display:none;margin-top:10px;">
+    <input id="teacherKey" placeholder="Enter teacher key">
+    <button class="feedback-btn" onclick="enterTeacher()">Enter</button>
+  </div>
+
+  <h3>📚 All Essays</h3>
+  <div id="essayList"></div>
+</div>
+
+<script>
+let teacherMode = false;
+
+function setMode(m){
+  document.body.className = (m==='neon' ? '' : m);
+}
+
+function toggleTeacher(){
+  let panel = document.getElementById("teacherPanel");
+  panel.style.display = (panel.style.display==="none" || panel.style.display==="") ? "block" : "none";
+}
+
+function enterTeacher(){
+  let key = document.getElementById("teacherKey").value;
+  if(key === "CTNLC"){
+    alert("Teacher mode activated");
+    teacherMode = true;
+    loadEssays();
+  } else {
+    alert("Wrong key");
+  }
+}
+
+function getEssays(){
+  return JSON.parse(localStorage.getItem("essays") || "[]");
+}
+
+function setEssays(arr){
+  localStorage.setItem("essays", JSON.stringify(arr));
+}
+
+function saveEssay(){
+  let n = document.getElementById('name').value;
+  let e = document.getElementById('essay').value;
+  if(!n || !e){
+    alert("Fill both fields");
+    return;
+  }
+  let essays = getEssays();
+  essays.push({ name:n, essay:e, date:new Date().toLocaleString(), feedback:"" });
+  setEssays(essays);
+  loadEssays();
+  document.getElementById('name').value = "";
+  document.getElementById('essay').value = "";
+}
+
+function editEssay(index){
+  let essays = getEssays();
+  let current = essays[index];
+  let newEssay = prompt("Edit your essay:", current.essay);
+  if(newEssay === null) return;
+  current.essay = newEssay;
+  essays[index] = current;
+  setEssays(essays);
+  loadEssays();
+}
+
+function deleteEssay(index){
+  if(!confirm("Are you sure you want to delete this essay?")) return;
+  let essays = getEssays();
+  essays.splice(index,1);
+  setEssays(essays);
+  loadEssays();
+}
+
+function addFeedback(index){
+  let fb = prompt("Enter feedback:");
+  if(fb === null) return;
+  let essays = getEssays();
+  essays[index].feedback = fb;
+  setEssays(essays);
+  loadEssays();
+}
+
+function loadEssays(){
+  let essays = getEssays();
+  let html = "";
+  essays.forEach((e,i)=>{
+    html += `
+      <div class="essay-box">
+        <strong>${e.name}</strong><br>
+        <small>${e.date}</small>
+        <p>${e.essay}</p>
+
+        ${e.feedback ? `<div class="feedback"><b>Teacher Feedback:</b><br>${e.feedback}</div>` : ""}
+
+        <div style="margin-top:8px;">
+          <button class="edit-btn" onclick="editEssay(${i})">Edit</button>
+          <button class="delete-btn" onclick="deleteEssay(${i})">Delete</button>
+          ${teacherMode ? `<button class="feedback-btn" onclick="addFeedback(${i})">Add/Edit Feedback</button>` : ""}
+        </div>
+      </div>`;
+  });
+  document.getElementById('essayList').innerHTML = html;
+}
+loadEssays();
+
+function downloadPDF(){
+  const { jsPDF } = window.jspdf;
+  let doc = new jsPDF({ unit:'pt', format:'a4' });
+  let name = document.getElementById('name').value || "Unknown";
+  let essay = document.getElementById('essay').value || "";
+
+  doc.setFontSize(22);
+  doc.setTextColor(140,0,255);
+  doc.text("Essay Report", 40, 50);
+
+  doc.setFontSize(12);
+  doc.setTextColor(0,0,0);
+  doc.text("Name: " + name, 40, 90);
+  doc.text("Date: " + new Date().toLocaleString(), 40, 110);
+
+  doc.setFontSize(14);
+  doc.setTextColor(30,30,30);
+  doc.text("Essay:", 40, 150);
+
+  let lines = doc.splitTextToSize(essay, 520);
+  doc.text(lines, 40, 180);
+
+  doc.save("essay.pdf");
+}
+</script>
+
+</body>
+</html>
